@@ -1,0 +1,39 @@
+# Raw images and datasets
+*.jpg
+*.jpeg
+*.png
+!papers/*/figures/*.png
+*.tiff
+*.tif
+*.mp4
+*.pb
+*.tgz
+*.rar
+*.xlsx
+*.xls
+*.docx
+*.doc
+bottleneck_data/
+events.out.tfevents.*
+
+# LaTeX build artifacts (keep compiled main.pdf)
+*.aux
+*.bbl
+*.blg
+*.fdb_latexmk
+*.fls
+*.log
+*.out
+*.synctex.gz
+*.toc
+*.lof
+*.lot
+
+# Python / OS / Editor temp files
+__pycache__/
+*.pyc
+*.pyo
+.DS_Store
+Thumbs.db
+desktop.ini
+~$*
