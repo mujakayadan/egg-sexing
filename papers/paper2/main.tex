@@ -1,0 +1,229 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{graphicx}
+\usepackage{url}
+\usepackage{hyperref}
+
+\setlength{\oddsidemargin}{0in}
+\setlength{\evensidemargin}{0in}
+\setlength{\textwidth}{6.27in}
+\setlength{\topmargin}{-0.3in}
+\setlength{\textheight}{9.4in}
+
+\title{Comparative Pre-Incubation Chick Sex Classification Using Egg Morphology, Transfer Learning, and Automated Mechanical Sorting}
+\author{Muja Kayadan}
+\date{2023}
+
+\begin{document}
+
+\maketitle
+
+\begin{abstract}
+In commercial layer poultry production, day-old male chicks are economically non-viable and are routinely culled shortly after hatching, amounting to approximately 6 billion chicks globally each year, including 420 million in Europe. Pre-incubation sex determination offers an ethical and economically compelling alternative by preventing male embryos from entering incubation. This study presents an extended comparative investigation of non-destructive pre-incubation chick sex classification combining classical morphological image analysis in GNU Octave, deep transfer learning via TensorFlow Inception-v3, and an automated mechanical sorting prototype designed in SolidWorks and controlled via an Arduino microcontroller. Across three datasets—a 60-egg hybrid pilot cohort (47 hatched), an extended 1,050-egg commercial cohort (836 hatched: 424 male, 412 female; 214 unhatched), and a 1,100-image standardized Ligorin corpus—we evaluate morphological thresholding, unsupervised $k$-means clustering, and convolutional neural network classification. Under controlled LED-lightbox imaging, Inception-v3 transfer learning improves from approximately 65\% accuracy (400 uncontrolled images) to 88\% validation accuracy on 1,040 standardized images and achieves 92.03\% average test accuracy on 20 Ligorin eggs, whereas cross-breed evaluation on 30 mixed commercial eggs drops to 50.00\%. On the 836 hatched commercial eggs, single-feature morphological thresholding reaches at most 59.09\% (shape index) and 59.21\% (eccentricity), and $k$-means clustering achieves 54.78\%. Finally, we detail a single-lane SolidWorks conveyor-and-pusher sorter linked to Python inference over a 9600-baud UART interface, establishing a complete end-to-end engineering blueprint for hatchery automation.
+\end{abstract}
+
+\section{Introduction}
+\label{sec:intro}
+
+Commercial poultry production is divided into broiler lines bred for rapid meat gain and layer lines selected for high egg yield. In layer hatcheries, male chicks neither lay eggs nor gain weight efficiently for meat production. Consequently, day-old chicks are manually sorted by trained sexers using vent (cloaca), feather-growth, or plumage-color inspection~\cite{huseyin2017civciv,preisinger2003sex}, and male chicks are culled via maceration or gas asphyxiation. Globally, approximately 6 billion male chicks are culled annually, including 420 million in Europe~\cite{huseyin2017civciv,kayadan2023high}. Beyond the ethical imperative, incubating unsexed batches doubles incubator capacity, energy consumption, and hatchery labor requirements.
+
+Existing sexing approaches fall into three temporal stages: pre-incubation, mid-incubation, and post-incubation~\cite{huseyin2017civciv}. Mid-incubation techniques—such as estrogen assay, embryonic heart-rate monitoring, blood-vessel imaging, and X-ray analysis—are invasive, slow, or raise ethical concerns once embryonic development has progressed. Pre-incubation methods such as blastoderm DNA flow cytometry or infrared spectroscopy achieve high laboratory precision but remain costly for high-throughput industrial lines. By contrast, external egg morphology—particularly the egg shape index ($\text{SI}$), defined as the ratio of short to long diameter~\cite{nishiyama2012mathematics,altuntas2007effect,ketta2016eggshell}—is completely non-destructive, instantaneous, and inexpensive to measure. Prior studies reported strong correlations between egg geometry and chick sex in White Layer chickens~\cite{yilmazdikmen2013morphometric} and ducks~\cite{gerino2016duck}, and our earlier 60-egg pilot study demonstrated 80.9\% accuracy using RUSBoosted Trees on eight physical and image-derived morphological features~\cite{kayadan2023high}.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.72\linewidth]{figures/male_female_eggs.png}
+  \caption{Representative Ligorin eggs illustrating morphological differences between rounder, higher-shape-index female-producing eggs (left) and more pointed, lower-shape-index male-producing eggs (right).}
+  \label{fig:male_female_eggs}
+\end{figure}
+
+In this extended study, we scale our investigation from controlled 60-egg trials to a 1,050-egg commercial batch and a 1,100-image deep learning corpus, making four contributions:
+\begin{enumerate}
+  \item A low-cost, standardized LED-illuminated imaging chamber that eliminates ambient shadow, angle, and exposure variance.
+  \item A reproducible GNU Octave 7.1.0 morphological segmentation and feature extraction pipeline, evaluated against ground-truth hatching outcomes across 1,050 commercial eggs.
+  \item A TensorFlow Inception-v3 transfer learning classifier with bottleneck caching, analyzing both on-breed performance (88\% validation, 92.03\% Ligorin test) and cross-breed domain shift (50.00\% on mixed commercial eggs).
+  \item A SolidWorks 3D mechanical sorter assembly and Arduino UART actuation protocol bridging computer vision inference to physical egg separation.
+\end{enumerate}
+
+\section{Datasets and Standardized Image Acquisition}
+\label{sec:datasets}
+
+Three complementary datasets were collected and tracked through 21-day incubation to establish ground-truth chick sex. To maintain one-to-one correspondence between pre-incubation measurements and hatched chicks, hatching trays were partitioned into individual wire-mesh cells (Figure~\ref{fig:hatching_basket}), and each egg was assigned a unique numeric identifier. After hatching, chick sex was determined using fast--slow feathering and ethological methods~\cite{huseyin2017civciv,preisinger2003sex}.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.58\linewidth]{figures/hatching_basket.png}
+  \caption{Wire-mesh partitioned hatching basket used to isolate individual eggs during hatching and preserve one-to-one egg-to-chick sex traceability.}
+  \label{fig:hatching_basket}
+\end{figure}
+
+Table~\ref{tab:datasets} summarizes the three datasets used across the morphological and deep learning experiments:
+\begin{itemize}
+  \item \textbf{60-Egg Hybrid Pilot Dataset}: Sixty hybrid layer eggs weighed to $0.01\text{ g}$ and measured with $0.01\text{ mm}$ precision calipers; 47 hatched (27 male, 20 female) and 13 failed to hatch (8 unfertilized, 5 dead-in-shell)~\cite{kayadan2023high}.
+  \item \textbf{1,050-Egg Commercial Dataset}: One thousand fifty commercial eggs photographed and weighed prior to incubation; 836 hatched (424 male, 412 female; hatching rate 79.62\%, female-to-hatched ratio 49.28\%) and 214 were unhatched (20.38\%).
+  \item \textbf{1,100-Image Ligorin Deep Learning Corpus}: Standardized images comprising 480 female, 527 male, 33 random non-egg background images (\texttt{others}), and 60 mixed test images (1,040 training/validation/test images in an 80\%/15\%/5\% split, plus an additional 1,041-bottleneck \textit{High Rate} archive with 483 female, 528 male, and 30 \texttt{others}).
+\end{itemize}
+
+\begin{table}[htbp]
+  \centering
+  \caption{Summary of experimental datasets and hatching outcomes.}
+  \label{tab:datasets}
+  \begin{tabular}{lrrrrr}
+    \hline
+    Dataset & Total & Hatched & Male & Female & Unhatched / Other \\
+    \hline
+    Hybrid Pilot (2019) & 60 & 47 & 27 & 20 & 13 unhatched \\
+    Commercial Batch & 1,050 & 836 & 424 & 412 & 214 unhatched \\
+    Ligorin CNN Corpus & 1,100 & --- & 527 & 480 & 33 others + 60 test \\
+    \hline
+  \end{tabular}
+\end{table}
+
+Early neural network experiments using approximately 400 handheld photographs suffered from variable camera distance, inconsistent flash illumination, and cast shadows, capping accuracy near 65\%. To standardize acquisition, we constructed an enclosed wooden lightbox (Figure~\ref{fig:lightbox_setup}) lined with a 12\,V LED strip, a matte blue background sheet for high shell contrast, and a fixed plastic bottle-cap cradle holding each egg horizontally. A smartphone camera (Samsung Galaxy S7, 4:3 aspect ratio) was mounted at a fixed top aperture (Figure~\ref{fig:camera_capture}), producing uniform, shadow-free images (Figure~\ref{fig:dataset_grid}).
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.52\linewidth]{figures/lightbox_setup.png}
+  \caption{Wooden lightbox interior with 12\,V LED strip illumination, matte blue background, and fixed bottle-cap egg cradle.}
+  \label{fig:lightbox_setup}
+\end{figure}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.62\linewidth]{figures/camera_capture.png}
+  \caption{Fixed overhead smartphone capture during standardized egg image acquisition inside the lightbox.}
+  \label{fig:camera_capture}
+\end{figure}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.88\linewidth]{figures/dataset_grid.png}
+  \caption{Sample grid from the standardized male-labeled egg image corpus captured inside the LED lightbox.}
+  \label{fig:dataset_grid}
+\end{figure}
+
+\section{GNU Octave Morphological Pipeline and Baselines}
+\label{sec:morphology}
+
+To extract quantitative geometric descriptors at scale without proprietary software, we implemented an automated batch image-processing pipeline in GNU Octave 7.1.0 using the \texttt{image} and \texttt{io} packages and natural-order filename sorting (\texttt{natsortfiles}). Each RGB image $I_{\text{RGB}}$ is converted to double-precision grayscale $I_g$, sharpened with radius $5$, and binarized via Otsu's global threshold~\cite{otsu1979threshold} with an empirical offset of $-0.13$ to preserve the egg contour against the blue backdrop:
+\begin{equation}
+  \tau = \operatorname{graythresh}(I_g) - 0.13, \qquad
+  B_0(x,y) = \mathbf{1}\!\left[I_g(x,y) > \tau\right].
+\end{equation}
+Small background artifacts below $1\%$ of total image area ($HW/100$) are removed via morphological area opening (\texttt{bwareaopen}), and interior holes are closed via \texttt{imfill}. Next, the orientation angle $\theta$ of the equivalent second-central-moment ellipse is computed via \texttt{regionprops}, and the binary mask is rotated by $-\theta$ so that the major axis lies horizontally.
+
+From the orientation-normalized binary silhouette $B$ of area $A$, perimeter $P$, equivalent ellipse major/minor axes $(L_{\text{RP}}, W_{\text{RP}})$, and enclosing bounding-box dimensions $(L_{\text{BB}}, W_{\text{BB}})$, we compute:
+\begin{equation}
+\begin{aligned}
+  \text{SI}_{\text{RP}} &= \frac{W_{\text{RP}}}{L_{\text{RP}}}, &
+  \text{SI}_{\text{BB}} &= \frac{W_{\text{BB}}}{L_{\text{BB}}}, \\
+  e &= \sqrt{1 - \left(\frac{W_{\text{RP}}}{L_{\text{RP}}}\right)^2}, &
+  C &= \frac{4\pi A}{P^2}, \\
+  R_{\text{area}} &= \frac{A}{\frac{\pi}{4} L_{\text{BB}} W_{\text{BB}}}, &
+  \text{Asym}_{\text{axis}} &= \frac{|AE|}{|EB|} = \frac{E_x - x_{\text{BB}}}{L_{\text{BB}}},
+\end{aligned}
+\end{equation}
+where $e$ is eccentricity, $C$ is circularity, $R_{\text{area}}$ is the ratio of egg silhouette area to the inscribed bounding-box ellipse area, and $E_x$ is the horizontal coordinate of the widest cross-section derived from \texttt{Extrema}. We additionally compute the left-to-right half-area ratio $A_L / A_R$ and area difference $A_R - A_L$ across $E_x$ (Figures~\ref{fig:octave_ellipse_fit} and~\ref{fig:egg_contour_fit}).
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.76\linewidth]{figures/octave_ellipse_fit.png}
+  \caption{GNU Octave morphological segmentation showing grayscale input, binary mask, and orientation-normalized ellipse fit.}
+  \label{fig:octave_ellipse_fit}
+\end{figure}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.62\linewidth]{figures/egg_contour_fit.png}
+  \caption{Upper egg contour sampling and symmetry axis alignment around the widest cross-section $E_x$.}
+  \label{fig:egg_contour_fit}
+\end{figure}
+
+Table~\ref{tab:morph_stats} reports the extracted morphological distributions across all 1,050 commercial eggs and the 836 hatched eggs separated by sex. Female eggs exhibit a slightly higher mean shape index ($0.7791 \pm 0.0227$ vs.\ $0.7683 \pm 0.0216$) and lower eccentricity ($0.6258 \pm 0.0289$ vs.\ $0.6393 \pm 0.0257$) than male eggs, consistent with the biological trend that rounder eggs tend to produce females. However, the substantial overlap in standard deviations limits linear separability on an uncalibrated commercial batch.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Morphological statistics ($\text{mean} \pm \text{SD}$ and range) for the 1,050-egg commercial dataset.}
+  \label{tab:morph_stats}
+  \begin{tabular}{lccc}
+    \hline
+    Parameter & All Eggs ($n=1{,}050$) & Male ($n=424$) & Female ($n=412$) \\
+    \hline
+    Shape Index ($\text{SI}_{\text{RP}}$) & $0.7742 \pm 0.0227$ & $0.7683 \pm 0.0216$ & $0.7791 \pm 0.0227$ \\
+    Shape Index Range & $[0.6627,\, 0.8626]$ & $[0.6627,\, 0.8296]$ & $[0.7305,\, 0.8626]$ \\
+    Eccentricity ($e$) & $0.6319 \pm 0.0280$ & $0.6393 \pm 0.0257$ & $0.6258 \pm 0.0289$ \\
+    Mass (g) & $59.25 \pm 3.86$ & $59.55 \pm 3.87$ & $58.99 \pm 3.73$ \\
+    Major Axis (px) & $2152.0 \pm 83.8$ & --- & --- \\
+    Minor Axis (px) & $1665.0 \pm 55.6$ & --- & --- \\
+    \hline
+  \end{tabular}
+\end{table}
+
+Evaluating unsupervised $k$-means clustering ($k=2$) on the morphological and mass feature matrix across the 836 hatched eggs yields 54.78\% alignment ($458/836$) with true sex. Similarly, an exhaustive single-feature threshold sweep achieves a maximum accuracy of 59.09\% at $\text{SI} = 0.789$ and 59.21\% at $e = 0.615$. These baselines demonstrate that while shape index carries genuine sex signal, single-threshold rules on mixed commercial batches are insufficient without multi-feature ensemble learning or deep visual representations.
+
+\section{Deep Transfer Learning with Inception-v3}
+\label{sec:cnn}
+
+To capture richer contour, curvature, and surface cues beyond hand-crafted scalar ratios, we applied transfer learning using the ImageNet-pretrained Inception-v3 architecture~\cite{szegedy2016rethinking} in TensorFlow~\cite{abadi2016tensorflow}. Input images are resized to $299 \times 299 \times 3$ and passed through the frozen convolutional backbone up to the penultimate \texttt{pool\_3/\_reshape:0} layer, producing a 2048-dimensional bottleneck feature vector for each egg. Caching these bottleneck vectors on disk enables rapid training of a linear softmax classification head (\texttt{final\_result:0}) using stochastic gradient descent (\texttt{GradientDescentOptimizer}) with sparse softmax cross-entropy loss.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.78\linewidth]{figures/inception_training_loss.png}
+  \caption{TensorBoard cross-entropy loss curve during Inception-v3 transfer learning across 20,000+ training steps ($\eta = 0.01$), showing smooth convergence of training and validation loss.}
+  \label{fig:inception_loss}
+\end{figure}
+
+Training was conducted on 1,040 standardized lightbox images across three classes (\texttt{female}, \texttt{male}, \texttt{others}) with an 80\%/15\%/5\% train/validation/test partition, learning rate $\eta = 0.01$, and 20,000 optimization steps (five times the default 4,000 steps to ensure thorough convergence without overfitting). As shown in Figure~\ref{fig:inception_loss}, cross-entropy loss decays smoothly toward zero over the training run.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Comparative classification accuracy across methods, feature sets, and test cohorts.}
+  \label{tab:comparison}
+  \begin{tabular}{llcc}
+    \hline
+    Method & Dataset / Cohort & Eval.\ $n$ & Accuracy (\%) \\
+    \hline
+    Inception-v3 (Uncontrolled Photos) & Early Handheld Corpus & $\sim 400$ & $\sim 65.00$ \\
+    Inception-v3 (LED Lightbox, 20k steps) & Standardized Ligorin Val. & 1,040 & 88.00 \\
+    Inception-v3 (LED Lightbox, 20k steps) & Ligorin Held-Out Test & 20 & \textbf{92.03} \\
+    Inception-v3 (Cross-Breed Eval.) & Mixed Commercial Test & 30 & 50.00 \\
+    \hline
+    $k$-Means Clustering ($k=2$) & Commercial Hatched & 836 & 54.78 \\
+    Single-Feature Threshold ($\text{SI}=0.789$) & Commercial Hatched & 836 & 59.09 \\
+    Single-Feature Threshold ($e=0.615$) & Commercial Hatched & 836 & 59.21 \\
+    \hline
+    Caliper SI Threshold & Hybrid Pilot Hatched & 47 & 78.72 \\
+    RUSBoosted Trees (8 Features)~\cite{kayadan2023high} & Hybrid Pilot Hatched & 47 & 80.90 \\
+    \hline
+  \end{tabular}
+\end{table}
+
+Table~\ref{tab:comparison} summarizes all evaluated models. Standardizing illumination and camera geometry boosted Inception-v3 accuracy from $\sim 65\%$ to 88.00\% validation accuracy and 92.03\% average test accuracy on 20 Ligorin eggs. Critically, however, when the Ligorin-trained model was evaluated on 30 mixed-breed commercial eggs (\texttt{Analysis.xlsx}), accuracy dropped to 50.00\% ($15/30$, mean softmax confidence $36.50\%$). This highlights a key deployment finding: convolutional classifiers trained on a single breed and imaging rig are sensitive to shell-color and breed-specific shape priors, requiring breed-diverse training data or domain adaptation before cross-flock deployment.
+
+\section{Automated Mechanical Sorter Design}
+\label{sec:hardware}
+
+To translate pre-incubation classification into hatchery throughput, we designed an automated single-lane egg-sorting machine in SolidWorks (\texttt{machine.SLDASM}) coupled with a Python-to-Arduino serial actuation controller. The mechanical architecture consists of five coordinated subsystems:
+\begin{enumerate}
+  \item \textbf{Input and Transport Conveyor} (\texttt{giris\_bandi.SLDASM}, \texttt{bant.SLDASM}): A single-row belt driven by a drum (\texttt{tambur.SLDPRT}) and gear-shaft assembly (\texttt{cark\_1.SLDPRT}, \texttt{cark\_mil.SLDPRT}) that spaces eggs horizontally along the inspection axis.
+  \item \textbf{Enclosed Imaging Booth} (\texttt{kutu.SLDPRT}): An integrated optical chamber positioned over the conveyor belt to replicate the shadow-free LED illumination and fixed camera geometry of the laboratory lightbox.
+  \item \textbf{Linear Pusher Actuator} (\texttt{itici\_montaj.SLDASM}): A guided pusher rod and bushing assembly (\texttt{itici.SLDPRT}, \texttt{itici\_mil.SLDPRT}, \texttt{itici\_burc.SLDPRT}) mounted perpendicular to the belt to divert classified eggs on command.
+  \item \textbf{Separation Chute and Collection Tray} (\texttt{ayril\_kanali.SLDPRT}, \texttt{alici\_montaj.SLDASM}): A bifurcated exit channel routing female-classified eggs to the incubation tray and male-classified eggs to an alternate receptacle.
+\end{enumerate}
+
+The software--hardware bridge (\texttt{seri\_deneme.py} and \texttt{Python-Communication.ino}) communicates over a 9600-baud UART serial link. After TensorFlow inference classifies an egg passing through the imaging booth, the Python host transmits ASCII \texttt{'0'} (byte \texttt{48}) for female or \texttt{'1'} (byte \texttt{49}) for male. The Arduino microcontroller parses the incoming byte stream and triggers distinct actuation timing pulses ($1000\text{ ms}$ vs.\ $200\text{ ms}$ verified on \texttt{LED\_BUILTIN}) to drive the diverter mechanism.
+
+\section{Discussion and Conclusion}
+\label{sec:conclusion}
+
+This study demonstrates both the promise and the practical engineering boundaries of pre-incubation chick sexing. On a homogeneous breed under controlled LED illumination, Inception-v3 transfer learning achieves 88.00\% validation accuracy and 92.03\% test accuracy, substantially outperforming raw caliper thresholding (78.72\%) and single-feature commercial baselines ($\sim 59\%$). At the same time, the 50.00\% cross-breed accuracy observed on mixed commercial eggs underscores that visual classifiers cannot be transferred blindly across breeds without retraining or multi-breed calibration.
+
+Our GNU Octave morphological pipeline provides a transparent, zero-cost alternative for extracting shape index, eccentricity, circularity, and contour asymmetry across thousands of eggs, while the SolidWorks conveyor-and-pusher design and Arduino serial interface establish a complete blueprint for automated hatchery sorting. Future work will focus on training breed-generalized models across multi-flock incubation cohorts, quantizing the network to TensorFlow Lite for embedded edge inference, and validating closed-loop mechanical sorting throughput under industrial hatchery conditions.
+
+\bibliographystyle{plain}
+\bibliography{refs}
+
+\end{document}

@@ -1,0 +1,264 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{graphicx}
+\usepackage{url}
+\usepackage{hyperref}
+
+\setlength{\oddsidemargin}{0in}
+\setlength{\evensidemargin}{0in}
+\setlength{\textwidth}{6.27in}
+\setlength{\topmargin}{-0.3in}
+\setlength{\textheight}{9.4in}
+
+\title{High Accuracy Gender Determination Using the Egg Shape Index}
+
+\author{
+  Muja Kayadan\textsuperscript{1} \and Yunus Uzun\textsuperscript{1,}\thanks{Corresponding author: \texttt{yunusuzun@aksaray.edu.tr}. Originally published in \textit{Scientific Reports} (2023) 13:504, DOI: \url{https://doi.org/10.1038/s41598-023-27772-4}.}
+}
+
+\date{
+  \textsuperscript{1}Department of Electrical and Electronics Engineering, Aksaray University, Aksaray, Turkey\\[0.5em]
+  \small Published in \textit{Scientific Reports} (2023) 13:504 \quad|\quad DOI: \texttt{10.1038/s41598-023-27772-4}
+}
+
+\begin{document}
+
+\maketitle
+
+\begin{abstract}
+Since only female chicks are used in layer hens, usually hatched male chicks are killed. It is estimated that around 7 billion chicks per year are killed immediately after hatching. In addition to being unethical, this situation also causes great financial losses. Sex determination in chicks can be done before or after hatching. Determinations made before hatching are more advantageous, although the prediction rate is relatively low. The morphology of an egg is expressed in terms of the Shape Index (SI), which is the ratio of the short diameter to the long diameter. In this study, male and female chicks were predicted using the shape index of the eggs with a RUSBoosted Trees classifier. Although SI varied according to the egg type, a significant correlation ($r = 0.78$) was observed between chick sex and SI. Therefore, it was possible to estimate gender by utilizing SI in chickens, even if the accuracy of classification was not as high as in ducks. Besides the SI, mass, short axis, long axis, ovality, volume, and eccentricity parameters were obtained and used for the results. With these features, females were classified with 80\% true positive rate and males were classified with 81\% true positive rate. When the model predictions were applied to the probability of female chick hatching equation from previous studies, 71\% of the estimations were correctly classified according to this equation. With this work, around 80\% accurate predictions were made, which could prevent the killing of 5.65 billion chicks and avoid 1.13 billion USD in annual losses.
+\end{abstract}
+
+\section{Introduction}
+
+Feeding and breeding activities are carried out to provide the necessary nutrients to the rapidly growing world population, and the egg sector is one of the main agricultural sectors worldwide. To increase egg production, breeding studies on chickens are continuously conducted. Due to efficiency reasons, broiler and layer species have been selected for breeding by different features: broilers grow fast and become ready for slaughter in a short time, whereas layers do not grow as fast and remain lighter when developed. Male and female numbers of chicken eggs are close to each other~\cite{ligon1990female}. The presence of male chicks in the egg sector is a major problem because they neither lay eggs nor generate profit when grown and sold for meat. Therefore, male chicks are separated by sexers and culled unethically using methods such as maceration, gas asphyxiation, or suffocation in an oxygen-free environment immediately after hatching, while a minority are dyed and sold in pet shops~\cite{krautwald2018current}.
+
+Assuming that male chicks are not separated, they consume substantial feed up to slaughter, and the income received after slaughter is much lower than the expense. A rooster eats an average of 100~g of feed per day. In a farm with 100,000 chickens, if roosters are not separated, 100,000 roosters will be present on the farm, consuming 10,000~kg of feed daily. At a feed price of 1~USD/kg, 10,000~USD per day is spent on rooster feed alone. On the other hand, the meat price is at most 2~USD/kg for an average adult weight of 2~kg. Even with zero waste over a 6-month (180-day) rearing period, the income is $2\text{ USD} \times 2\text{ kg} \times 100{,}000 = 400{,}000\text{ USD}$, compared to $10{,}000\text{ USD} \times 180\text{ days} = 1{,}800{,}000\text{ USD}$ in feed expense, resulting in a net loss of 1,400,000~USD.
+
+The number of birds per unit area is also decisive for their health and profitability~\cite{krautwald2022influence}. Stocking density should be 6--7 chickens per square meter~\cite{sonaiya2004small}, meaning approximately 15,500~m$^2$ of extra housing space is required for 100,000 roosters. Assuming 100,000 roosters hatch from 100,000 eggs at an average egg price of 0.2~USD, egg costs alone represent a 20,000~USD loss. Globally, 7 billion male chicks are culled annually~\cite{krautwald2018current}, representing a direct egg loss of 1.4 billion USD, in addition to extra incubator capacity, electrical energy, and labor costs.
+
+In the hatchery, sexers separate chicks into male and female. Chick sex can be determined at three stages: before incubation, during incubation, and after incubation. In this work, sex determination before incubation is pursued because it is the most advantageous stage to spare the life of the chick and prevent the waste of eggs.
+
+It is possible to determine gender with high accuracy before eggs are incubated, and the most determinant measure in this method is the egg shape index~\cite{scholtyssek1987geflugel,pike2003potential,yilmaz2013morphometric,indarsih2021egg,mappatao2018duck,dioses2021performance}. Yılmaz-Dikmen and Dikmen~\cite{yilmaz2013morphometric} examined 300 White Nick Super Layer eggs with an unsupervised regression method and proposed an equation for female hatching probability. Indarsih et al.~\cite{indarsih2021egg} studied 340 Pekin duck eggs and found a positive correlation coefficient of 0.71. Mappatao~\cite{mappatao2018duck} examined 103 duck eggs and obtained 86\% accuracy, while Dioses and Medina~\cite{dioses2021performance} evaluated 503 duck eggs using machine learning algorithms and obtained 87\% accuracy. Other techniques include fluorescence~\cite{sohn2012sex,galli2018sexing}, Raman spectroscopy~\cite{galli2017contactless}, and DNA glycosylase~\cite{porat2011direct} to detect chick sex. Except for morphological methods, these techniques require complicated, expensive equipment and perforation of the eggshell. Furthermore, in-ovo sexing methods are applicable only during incubation (at earliest on the ninth day of incubation), so male eggs cannot be sold for table consumption and developed embryos are still culled. By contrast, the shape index method is applicable before incubation, allowing male-predicted eggs to be redirected to the market for daily consumption. Because duck egg models cannot be directly applied to chicken eggs due to morphological differences, and prior chicken studies~\cite{yilmaz2013morphometric} used regression rather than classification, we propose a fast, non-destructive supervised classification model for chicken breeds.
+
+In this study, sex determination using the egg shape index is preferred because alternative methods are costly and difficult to deploy in serial analysis. The Shape Index (SI) is the ratio of the short diameter of the egg to the long diameter~\cite{narushin2002egg,nishiyama2012mathematics}. In general, eggs with a low shape index tend to produce male chicks, whereas eggs with a high shape index tend to produce female chicks. Eggs generally exhibit either an oval shape or a pointed shape, as illustrated in Fig.~\ref{fig:egg_shapes}.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.65\textwidth]{figures/male_female.png}
+  \caption{Oval shape egg for female chicks (left) and pointed shape egg for male chicks (right).}
+  \label{fig:egg_shapes}
+\end{figure}
+
+When using the egg shape index alone, the standard deviation of SI is quite low (0.03844 across 60 eggs), making sex discrimination challenging. Therefore, multiple measurement and image-processing methods were combined for comparison against the ground-truth sex of the hatched chicks:
+\begin{itemize}
+  \item Sex classification with a supervised learning algorithm (RUSBoosted Trees).
+  \item Direct physical measurement of the short and long axes of the egg to compute SI and evaluate threshold-based discrimination.
+  \item Extraction of eccentricity (automatic SI) and short/long axis shape index (manual SI) using the MATLAB Image Processing Toolbox.
+\end{itemize}
+
+\section{Methodology}
+
+The experiment was carried out in the Aksaray University hatcheries in accordance with national regulations on the welfare and protection of animals used for experimental and scientific purposes. Sixty eggs were obtained from local backyard poultry farms housing a hybrid flock. Egg images were captured prior to incubation. Eggs were clamped along their long axis using camber alignment tools to position them consistently, and physical measurements were taken with a Mitutoyo 06389100 digital caliper (0.01~mm accuracy). Each egg was assigned a unique identifier (1 to 60) marked on both the shell and its corresponding incubation tray cell. During the first 18 days of incubation, eggs were arranged in numerical order; for the final 3 days, incubator trays were partitioned into individual cells (Fig.~\ref{fig:tray}) using netted material to maintain air circulation while ensuring accurate egg-to-chick sex pairing for supervised learning. After hatching, chicks were raised to one week of age and sexed by visual inspection based on body size, comb color, and feathering.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.7\textwidth]{figures/cells.png}
+  \caption{Divided incubation tray structure.}
+  \label{fig:tray}
+\end{figure}
+
+Egg mass was measured using a Diheng THR219 digital scale (0.01~g sensitivity). For physical morphometry, the short axis $|CD|$, long axis $|AB|$, and the cross-point distance $|AE|$ (where the maximum width line $CD$ intersects the long axis $AB$ from the rounded pole $A$) were measured with the 0.01~mm digital caliper, as shown in Fig.~\ref{fig:alignment}. Following previous studies~\cite{yilmaz2013morphometric,indarsih2021egg,nishiyama2012mathematics}, the Shape Index (SI) is defined as:
+\begin{equation}
+  \text{Shape Index} = \frac{\text{Short Axis}}{\text{Long Axis}} = \frac{|CD|}{|AB|}
+  \label{eq:si}
+\end{equation}
+Shape Index values range between 0 and 1, where 0 corresponds to a line segment and 1 corresponds to a perfect circle. In addition, \textit{Ovality} was introduced as a parameter in this study, using the maximum-width line segment $|CD|$ in Fig.~\ref{fig:alignment}:
+\begin{equation}
+  \text{Ovality} = \frac{\text{Long Axis} - \text{Cross Point}}{\text{Long Axis}} = \frac{|AB| - |AE|}{|AB|}
+  \label{eq:ovality}
+\end{equation}
+For a symmetric ellipse, point $E$ lies at the midpoint of $|AB|$ and Ovality equals 0.5.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.65\textwidth]{figures/geometry.png}
+  \caption{Alignment of an egg: rounded part ($A$), pointed part ($B$), maximum width points ($C$ and $D$), focal points ($F_1$ and $F_2$), and cross point ($E$).}
+  \label{fig:alignment}
+\end{figure}
+
+For automated image processing in MATLAB, ``.jpg'' egg photographs were loaded sequentially (\texttt{imread}) and resized to $540 \times 720$ pixels (\texttt{imresize}) for fast processing. The 3-channel RGB images were converted to single-channel grayscale (\texttt{rgb2gray}) and then binarized into black-and-white logical images (\texttt{im2bw}), evaluating two threshold strategies: Otsu's \texttt{graythresh} and the mean grayscale intensity. The resulting binary images were saved (\texttt{imwrite}) for feature extraction.
+
+Using MATLAB's \texttt{regionprops} function, the major axis length, minor axis length, and eccentricity of each binarized egg were extracted. The automatic shape index was computed from the ratio of the image-derived short axis to long axis. Eccentricity is the ratio of the distance between the foci of the ellipse ($|F_1 F_2|$) to its major axis length ($|AB|$)~\cite{nishiyama2012mathematics,hamdan2016methodology,ayala2009simplex}:
+\begin{equation}
+  \text{Eccentricity} = \frac{\text{Distance between Foci}}{\text{Long Axis}} = \frac{|F_1 F_2|}{|AB|}
+  \label{eq:eccentricity}
+\end{equation}
+Eccentricity lies between 0 (a circle) and 1 (a line segment)~\cite{hamdan2016methodology,ayala2009simplex}. Extracted parameters were exported to Microsoft Excel for statistical and derived morphological calculations. Surface area ($S$) and volume ($V$) were estimated from mass ($m$) using the allometric equations of Paganelli et al.~\cite{paganelli1974avian}:
+\begin{equation}
+  \text{Surface Area} = 4.835 \times \text{Mass}^{0.662}
+  \label{eq:surface_area}
+\end{equation}
+\begin{equation}
+  \text{Volume} = \left(\frac{\text{Surface Area}}{4.951}\right)^{\frac{1}{0.666}}
+  \label{eq:volume}
+\end{equation}
+\begin{equation}
+  \text{Density} = \frac{\text{Mass}}{\text{Volume}}
+  \label{eq:density}
+\end{equation}
+Among available egg volume formulations, Eq.~(5) was selected because it minimized the standard deviation of egg density ($0.000781369$). For comparison with prior regression literature, the probability of hatching female eggs~\cite{yilmaz2013morphometric} was also evaluated:
+\begin{equation}
+  \text{Probability of hatching female eggs} = -0.39531 + 0.01214 \times \text{SI} \times 100
+  \label{eq:female_prob}
+\end{equation}
+
+Minimum, maximum, mean, and standard deviation values were computed for all 60 eggs in Microsoft Excel 2021. Correlation coefficients and $p$-values among all variables were computed using MATLAB's \texttt{corrcoef()} function. Using the ground-truth post-hatch chick sexes, a supervised RUSBoosted Trees classifier was trained in MATLAB. RUSBoost is an ensemble classification algorithm designed for imbalanced training data, combining random undersampling with AdaBoost as a simpler and faster alternative to SMOTEBoost~\cite{seiffert2010rusboost}. Model hyperparameters and overall performance are summarized in Table~\ref{tab:rusboost}.
+
+\begin{table}[htbp]
+  \centering
+  \caption{The results and configuration of the RUSBoosted-tree model in MATLAB.}
+  \label{tab:rusboost}
+  \begin{tabular}{ll}
+    \hline
+    \textbf{Metric / Parameter} & \textbf{Value} \\
+    \hline
+    \multicolumn{2}{l}{\textit{Results}} \\
+    Accuracy & 80.9\% \\
+    Prediction Speed & $\sim 310$ obs/s \\
+    Training Time & 4.1265 s \\
+    \hline
+    \multicolumn{2}{l}{\textit{Model Tune}} \\
+    Preset & RUSBoosted Trees \\
+    Ensemble Method & RUSBoost \\
+    Learner Type & Decision Tree \\
+    Maximum Number of Splits & 20 \\
+    Number of Learners & 30 \\
+    Learning Rate & 0.1 \\
+    \hline
+    \multicolumn{2}{l}{\textit{Feature Selection \& PCA}} \\
+    Excluded Feature & Sex of Chick (target) \\
+    PCA Status & Disabled \\
+    \hline
+  \end{tabular}
+\end{table}
+
+Eight morphological features were used as model inputs: mass, short axis, long axis, foci distance ($|AE|$), caliper shape index, MATLAB automatic shape index, MATLAB automatic eccentricity, and ovality. Both manual and automatic SI values were retained because they do not completely overlap. Five-fold cross-validation was applied to prevent overfitting on the limited dataset, and Principal Component Analysis (PCA) was disabled. All eight features and their definitions are listed in Table~\ref{tab:features}.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Classification features and their descriptions.}
+  \label{tab:features}
+  \begin{tabular}{p{3.8cm}p{10.5cm}}
+    \hline
+    \textbf{Feature} & \textbf{Description} \\
+    \hline
+    Mass (g) & Egg mass measured with a 0.01~g sensitive digital scale. \\
+    Short axis (mm) & Minor axis of the egg measured with a 0.01~mm digital caliper ($|CD|$ in Fig.~\ref{fig:alignment}). \\
+    Long axis (mm) & Major axis of the egg measured with a 0.01~mm digital caliper ($|AB|$ in Fig.~\ref{fig:alignment}). \\
+    Foci (mm) & Distance between the rounded pole of the egg and the maximum-width cross point ($|AE|$ in Fig.~\ref{fig:alignment}). \\
+    Shape index & Physically measured ratio of short axis to long axis ($|CD|/|AB|$). \\
+    Automatic eccentricity & Eccentricity value extracted from MATLAB \texttt{regionprops}. \\
+    Automatic SI & Shape index computed from MATLAB-extracted short and long axes. \\
+    Ovality & Physically measured ratio $(|AB| - |AE|)/|AB|$ relating cross point to long axis. \\
+    \hline
+  \end{tabular}
+\end{table}
+
+\section{Results and Discussions}
+
+The confusion matrix obtained from the RUSBoosted Trees classifier is shown in Fig.~\ref{fig:confusion}, where rows correspond to the true post-hatch chick sex and columns correspond to the predicted class. On a true-class basis (recall / true positive rate), females were classified with 80\% accuracy and males with 81\% accuracy. On a predicted-class basis (positive predictive value, Fig.~\ref{fig:confusion}), 85\% of eggs predicted as male were truly male (15\% false discovery), whereas 76\% of eggs predicted as female were truly female (24\% false discovery). Consistent with prior findings in ducks~\cite{mappatao2018duck}, males exhibited a higher hatching representation than females in the sample. Consequently, a low shape index strongly indicates a male chick, whereas a high shape index egg still carries a comparatively non-trivial probability of being male.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.65\textwidth]{figures/confusion_matrix_positive_predictive.png}
+  \caption{Confusion matrix (positive predictive values) for all classes. Rows represent the true sex of hatched chicks and columns represent the predicted classes: 76\% of predicted females were true females (24\% false), and 85\% of predicted males were true males (15\% false).}
+  \label{fig:confusion}
+\end{figure}
+
+At the end of the incubation period, 47 chicks hatched out of the 60 eggs (Table~\ref{tab:hatching}). Candling of the 13 unhatched eggs revealed 8 unfertilized eggs and 5 dead-in-shell embryos; all 13 unhatched eggs were excluded from supervised evaluation, leaving 27 male and 20 female chicks for classification analysis.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Egg and hatching counts.}
+  \label{tab:hatching}
+  \begin{tabular}{lc}
+    \hline
+    \textbf{Category} & \textbf{Count} \\
+    \hline
+    Number of eggs & 60 \\
+    Number of chicks hatched & 47 \\
+    Number of male chicks & 27 \\
+    Number of female chicks & 20 \\
+    Number of unhatched eggs & 13 \\
+    \hline
+  \end{tabular}
+\end{table}
+
+Receiver Operating Characteristic (ROC) curves were generated to evaluate the trade-off between True Positive Rate (TPR) and False Positive Rate (FPR) for both binary classes. Figure~\ref{fig:roc_male} presents the ROC curve for the male class and Fig.~\ref{fig:roc_female} presents the ROC curve for the female class, both achieving an Area Under the Curve (AUC) of 0.84.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.65\textwidth]{figures/ROC_male.png}
+  \caption{ROC analysis for the male class ($\text{AUC} = 0.84$).}
+  \label{fig:roc_male}
+\end{figure}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.65\textwidth]{figures/ROC_female.png}
+  \caption{ROC analysis for the female class ($\text{AUC} = 0.84$).}
+  \label{fig:roc_female}
+\end{figure}
+
+A Parallel Coordinates Plot (PCP) of the normalized features is shown in Fig.~\ref{fig:pcp} to visualize multivariate relationships across the eight descriptors. As seen in Fig.~\ref{fig:pcp}, mass and long axis exhibit the widest ranges, while the crossing lines between Automatic Eccentricity and Automatic SI reflect their inverse geometric definitions (low SI corresponds to high eccentricity).
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.85\textwidth]{figures/parallel_coordinates_plot.png}
+  \caption{Parallel Coordinates Plot showing the relationships among normalized features.}
+  \label{fig:pcp}
+\end{figure}
+
+Figure~\ref{fig:mass_long} illustrates the positive correlation between egg mass and long axis ($r = 0.76$), consistent with previous morphometric studies~\cite{yilmaz2013morphometric,indarsih2021egg,mappatao2018duck,narushin2002egg,nishiyama2012mathematics,paganelli1974avian}, with cross markers indicating misclassified samples. Eggs with larger long-axis values generally have higher mass; however, for a given mass, an egg with a shorter long axis necessarily has a larger short axis, yielding a higher shape index and a higher likelihood of being female. Figure~\ref{fig:short_long} shows the relationship between short and long axes ($r = 0.45$). Visible clustering in Fig.~\ref{fig:short_long} is likely attributable to the mixed chicken breeds in the local backyard flock.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.72\textwidth]{figures/longaxis_mass.png}
+  \caption{Correlation between egg mass and long axis ($r = 0.76$).}
+  \label{fig:mass_long}
+\end{figure}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.72\textwidth]{figures/shortaxis_longaxis.png}
+  \caption{Relationship between short axis and long axis ($r = 0.45$).}
+  \label{fig:short_long}
+\end{figure}
+
+\section{Conclusion}
+
+In this study, 60 hybrid chicken eggs were evaluated, of which 47 hatched. While this sample size is relatively small and larger datasets from controlled single breeds and hen ages would further improve performance, the results demonstrate the viability of pre-incubation morphological sexing. As layer hens age, egg mass increases non-homogeneously—expanding primarily along the short axis rather than the long axis—which directly alters the shape index.
+
+Using the female hatching probability Eq.~(7) with the mean estimated value ($0.5017$) as the decision threshold (values below classified as male, values above as female), 37 out of 47 chicks (78.7\%, or 71\% under the regression criterion reported in the abstract) were correctly classified. With the RUSBoosted Trees model achieving 80.85\% overall accuracy, up to 5.65 billion of the 7 billion male chicks culled annually could be spared. At an average egg value of 0.20~USD~\cite{nationmaster2022egg}, this corresponds to approximately 1.13 billion USD in annual savings.
+
+In future work, a large-scale deductive pipeline can be established by imaging and incubating large batches of eggs, labeling the images with post-hatch sex, and training deep neural networks alongside morphological classifiers. Because a strong correlation exists between egg shape index and chick sex ($r = 0.78$), the next stage of this research aims to integrate these models into an automated sorting machine to separate eggs with a high probability of hatching female chicks prior to incubation.
+
+\section{Data Availability}
+
+Data are available upon request from the corresponding author.
+
+\section{Author Contributions}
+
+M.K.\ prepared the experimental system and equipment and performed the analysis and simulations. Y.U.\ conducted the experiments and wrote the paper. Figures and tables were prepared by M.K.\ and Y.U. Both authors reviewed the manuscript.
+
+\section{Competing Interests}
+
+The authors declare no competing interests.
+
+\bibliographystyle{unsrt}
+\bibliography{refs}
+
+\end{document}
