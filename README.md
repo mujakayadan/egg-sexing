@@ -15,7 +15,7 @@ egg-sexing/
 ├── papers/
 │   ├── paper1/              # Scientific Reports (2023) manuscript: Egg Shape Index study
 │   └── paper2/              # Comparative CNN + Morphology + Automated Sorter manuscript
-├── LICENSE                  # MIT License
+├── LICENSE                  # All Rights Reserved (Proprietary)
 └── README.md
 ```
 
@@ -44,4 +44,6 @@ Raw egg image datasets, pre-trained `.pb` / `.tgz` TensorFlow graphs, bottleneck
 
 ## License
 
-This project is licensed under the MIT License — see [LICENSE](LICENSE).
+Copyright (c) 2023–2026 Muja Kayadan. All Rights Reserved.
+
+The source code, scripts, firmware, and unpublished materials in this repository are proprietary and may not be used, copied, modified, merged, published, distributed, sublicensed, or sold without explicit prior written permission from the copyright holder. The published *Scientific Reports* (2023) article at DOI `10.1038/s41598-023-27772-4` remains governed by its publisher's CC BY 4.0 terms. See [LICENSE](LICENSE) for details.
